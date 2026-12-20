@@ -53,7 +53,15 @@ const AdminDeadlines = () => {
     setLoading(true);
     setError('');
     const { data, error: err } = await supabase.from(DEADLINES_TABLE).select('*').order('due_date', { ascending: true });
-    if (err) setError(err.message);
+    if (err) {
+      // PGRST205: the table doesn't exist in this Supabase project yet.
+      const missingTable = err.code === 'PGRST205' || /schema cache/i.test(err.message);
+      setError(
+        missingTable
+          ? "The deadlines table hasn't been set up in Supabase yet. Run supabase/schema.sql in the Supabase SQL Editor (safe to re-run), then press refresh. Until then the home page shows the standard dates."
+          : err.message,
+      );
+    }
     setRows((data as Row[]) ?? []);
     setLoading(false);
   };
@@ -181,7 +189,7 @@ const AdminDeadlines = () => {
 
   return (
     <div className="min-h-screen bg-[#f1f5f9] pt-16">
-      <div className="container mx-auto px-4 sm:px-6 py-10 max-w-4xl">
+      <div className="container mx-auto px-4 sm:px-6 py-10 max-w-5xl">
         {/* Header */}
         <div className="flex flex-wrap gap-4 justify-between items-center mb-6">
           <div>
@@ -207,50 +215,52 @@ const AdminDeadlines = () => {
         )}
 
         {/* Toolbar */}
-        <div className="bg-white rounded-xl border border-gray-200 p-4 mb-5 flex flex-wrap items-center gap-3">
-          <div className="flex gap-1.5">
-            {(
-              [
-                ['upcoming', 'Upcoming'],
-                ['fy', 'Financial year'],
-                ['past', 'Past'],
-              ] as [View, string][]
-            ).map(([v, label]) => (
-              <button
-                key={v}
-                onClick={() => setView(v)}
-                className={`px-3 py-1.5 rounded-full text-sm font-medium transition ${
-                  view === v ? 'bg-[#0f172a] text-white' : 'bg-white text-gray-600 border border-gray-200 hover:border-[#0e7490]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+        <div className="bg-white rounded-xl border border-gray-200 p-4 mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex gap-1.5">
+              {(
+                [
+                  ['upcoming', 'Upcoming'],
+                  ['fy', 'Financial year'],
+                  ['past', 'Past'],
+                ] as [View, string][]
+              ).map(([v, label]) => (
+                <button
+                  key={v}
+                  onClick={() => setView(v)}
+                  className={`px-3 py-1.5 rounded-full text-sm font-medium transition ${
+                    view === v ? 'bg-[#0f172a] text-white' : 'bg-white text-gray-600 border border-gray-200 hover:border-[#0e7490]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <select
+              value={fy}
+              onChange={(e) => {
+                setFy(Number(e.target.value));
+                setView('fy');
+              }}
+              className="px-3 py-1.5 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#0e7490]"
+              aria-label="Financial year"
+            >
+              {[currentFY - 1, currentFY, currentFY + 1].map((y) => (
+                <option key={y} value={y}>
+                  {fyLabel(y)} ({countInFY(y)})
+                </option>
+              ))}
+            </select>
           </div>
 
-          <select
-            value={fy}
-            onChange={(e) => {
-              setFy(Number(e.target.value));
-              setView('fy');
-            }}
-            className="px-3 py-1.5 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#0e7490]"
-            aria-label="Financial year"
-          >
-            {[currentFY - 1, currentFY, currentFY + 1].map((y) => (
-              <option key={y} value={y}>
-                {fyLabel(y)} ({countInFY(y)})
-              </option>
-            ))}
-          </select>
-
-          <div className="ml-auto flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <button
               onClick={() => loadStandard(fy)}
               className="inline-flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg border border-gray-300 text-gray-700 hover:border-[#0e7490] hover:text-[#0e7490]"
-              title="Adds the usual statutory dates for this FY; skips ones already added"
+              title={`Adds the usual statutory dates for ${fyLabel(fy)}; skips ones already added`}
             >
-              <Download className="w-4 h-4" /> Load standard dates for {fyLabel(fy)}
+              <Download className="w-4 h-4" /> Load {fyLabel(fy)} dates
             </button>
             <button onClick={openAdd} className="inline-flex items-center gap-1.5 px-4 py-2 text-sm rounded-lg bg-[#0e7490] text-white font-medium hover:opacity-90">
               <CalendarPlus className="w-4 h-4" /> Add deadline
