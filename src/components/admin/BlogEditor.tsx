@@ -351,7 +351,7 @@ const BlogEditor = ({ initial, editingId, onSave, onClose }: Props) => {
           type="button"
           onClick={() => fileInputRef.current?.click()}
           title="Upload a Markdown (.md) file"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium text-gray-700 border border-gray-300 hover:bg-gray-50"
+          className="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium text-gray-700 border border-gray-300 hover:bg-gray-50"
         >
           <FileUp className="w-4 h-4" /> <span className="hidden sm:inline">Upload .md</span>
         </button>
@@ -371,7 +371,7 @@ const BlogEditor = ({ initial, editingId, onSave, onClose }: Props) => {
         <button
           type="button"
           onClick={() => setShowImport(true)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium text-[#0e7490] border border-[#0e7490]/30 hover:bg-[#0e7490]/5"
+          className="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium text-[#0e7490] border border-[#0e7490]/30 hover:bg-[#0e7490]/5"
         >
           <Sparkles className="w-4 h-4" /> <span className="hidden sm:inline">Paste from AI</span>
         </button>
