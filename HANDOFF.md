@@ -127,6 +127,16 @@ flowchart TD
 - **Paginated, crawlable list URLs**: `/blog/`, `/blog/page/<n>/`, `/blog/topic/<topic>/` and `/blog/topic/<topic>/page/<n>/`. Topic pages are in the sitemap.
 - **Rebuild trigger** (`supabase/site-rebuild-trigger.sql`): a statement-level trigger on `blogs` and `compliance_deadlines` calls GitHub's workflow-dispatch API through `pg_net`. It uses a fine-grained token (this repo only, Actions: read and write) stored in Supabase Vault as `github_site_rebuild_token`; without the secret it does nothing. GitHub Pages caches files for 10 minutes, so changes show within about 5–10 minutes.
 
+### Contact form
+
+Submissions are saved to `contact_messages` and shown at `/meadminmessages`. Nisha also gets an email for each one:
+
+- **Path:** the trigger `on_contact_message_created` (`supabase/contact-notify-trigger.sql`) calls the Edge Function `notify-contact` (`supabase/functions/notify-contact/index.ts`), which sends the email through Resend.
+- **Email:** from `Nisha Website <noreply@canishasharma.com>` (domain verified in Resend) to `nishashrm75@gmail.com`. The reply-to is the visitor, so **Reply** in Gmail answers them directly. The subject is "New enquiry from <name>: <subject>".
+- **Accounts:** the Resend account belongs to nishashrm75@gmail.com (Google sign-in) and is on the free tier: 3,000 emails a month, 100 a day.
+- **Secrets:** the function needs `WEBHOOK_SECRET` (matching Vault `contact_webhook_secret`), `RESEND_API_KEY`, `CONTACT_FROM` and `CONTACT_TO`.
+- **Editing the function:** edit it in the Supabase dashboard (Edge Functions → notify-contact → Code → Deploy updates), then copy the change into this repo file.
+
 **Static files.** `public/robots.txt` (allows everything, points to the sitemap; admin URLs are deliberately not listed), `favicon.svg` / `favicon.ico`, `apple-touch-icon.png`, `icon-192.png` / `icon-512.png`, `site.webmanifest` and `og-image.png` (1200×630 share card).
 
 ### Google Analytics 4 (`src/lib/analytics.ts`)
