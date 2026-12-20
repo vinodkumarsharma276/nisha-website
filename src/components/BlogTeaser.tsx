@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, Clock } from 'lucide-react';
-import { type Blog } from '../lib/supabase';
 import { fetchBlogs } from '../lib/blogs';
+import { blogPath, type BlogPost } from '../lib/blogPosts';
 import SectionHeading from './ui/SectionHeading';
 import Reveal from './ui/Reveal';
 
 const BlogTeaser = () => {
-  const [blogs, setBlogs] = useState<Blog[]>([]);
+  const [blogs, setBlogs] = useState<BlogPost[]>([]);
 
   useEffect(() => {
     fetchBlogs().then((all) => setBlogs(all.slice(0, 3)));
@@ -27,7 +27,7 @@ const BlogTeaser = () => {
             intro="Practical articles on income tax, GST and compliance — written for people who'd rather not read the Act."
           />
           <Reveal delay={200}>
-            <Link to="/blog" className="btn-ghost shrink-0">
+            <Link to={blogPath()} className="btn-ghost shrink-0">
               View all blogs <ArrowUpRight className="w-4 h-4" />
             </Link>
           </Reveal>
@@ -36,9 +36,9 @@ const BlogTeaser = () => {
         {blogs.length > 0 && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5 lg:gap-7">
             {blogs.map((blog, index) => (
-              <Reveal key={blog.title} delay={index * 110}>
+              <Reveal key={blog.slug} delay={index * 110}>
                 <Link
-                  to="/blog"
+                  to={blogPath(blog.slug)}
                   className="lift group h-full flex flex-col rounded-3xl bg-white border border-line p-7 lg:p-8 hover:border-ink/25"
                 >
                   <div className="flex items-center justify-between text-xs text-ink-soft">

@@ -1,27 +1,35 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { HashRouter } from 'react-router-dom'
+import { BrowserRouter } from 'react-router-dom'
 import './index.css'
 import App from './App.tsx'
 import { initMotion } from './lib/motion'
+import { initAnalytics } from './lib/analytics'
+import { legacyHashToPath } from './lib/legacyUrl'
 
 initMotion()
 
-// The app uses hash routing (#/blog) for GitHub Pages. If someone types a plain
-// path like /admin or /blog, move it into the hash so the right page opens.
-{
-  const base = import.meta.env.BASE_URL
-  const { pathname, search, hash } = window.location
-  if (pathname.startsWith(base) && pathname !== base && pathname !== `${base}index.html` && !hash.startsWith('#/')) {
-    const route = pathname.slice(base.length).replace(/\/+$/, '')
-    window.history.replaceState(null, '', `${base}${search}#/${route}`)
-  }
+// Old hash URLs (/#/blog) and public/404.html's redirect for not-yet-built pages both land
+// here as `/#/<path>`; turn them into the real path before the router starts (and if an old
+// link is opened while the site is already loaded).
+function redirectLegacyHash() {
+  const path = legacyHashToPath(window.location.hash, window.location.search)
+  if (!path) return false
+  window.history.replaceState(null, '', path)
+  return true
 }
+redirectLegacyHash()
+window.addEventListener('hashchange', () => {
+  // BrowserRouter listens for popstate, so this makes it render the new path.
+  if (redirectLegacyHash()) window.dispatchEvent(new PopStateEvent('popstate'))
+})
+
+initAnalytics()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <HashRouter>
+    <BrowserRouter>
       <App />
-    </HashRouter>
+    </BrowserRouter>
   </StrictMode>,
 )

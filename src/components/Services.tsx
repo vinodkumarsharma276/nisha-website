@@ -2,49 +2,10 @@ import { useState } from 'react';
 import { ArrowRight, Check, Clock, FileText, Receipt, ShieldCheck, Building2, Plus } from 'lucide-react';
 import SectionHeading from './ui/SectionHeading';
 import Reveal from './ui/Reveal';
+import { SERVICES } from '../data/site';
 
-const services = [
-  {
-    id: 'itr',
-    title: 'Income Tax Returns',
-    summary: 'Accurate ITR filing for salaried individuals, freelancers and businesses — with every eligible deduction claimed.',
-    icon: FileText,
-    features: ['Individual & business ITR filing', 'Tax planning & optimisation', 'Refund processing support', 'Assessments & appeals'],
-    price: '₹1,500',
-    priceNote: 'starting',
-    duration: '2–3 business days',
-  },
-  {
-    id: 'gst',
-    title: 'GST Registration & Filing',
-    summary: 'End-to-end GST compliance — registration, monthly or quarterly returns and input tax credit reconciliation.',
-    icon: Receipt,
-    features: ['GST registration & setup', 'Monthly / quarterly returns', 'Input tax credit optimisation', 'Ongoing compliance management'],
-    price: '₹2,500',
-    priceNote: 'per month',
-    duration: 'Ongoing support',
-  },
-  {
-    id: 'audit',
-    title: 'Tax Audit',
-    summary: 'Statutory tax audits and internal reviews that keep you compliant and surface savings you might be missing.',
-    icon: ShieldCheck,
-    features: ['Statutory tax audits', 'Internal tax reviews', 'Compliance assessment', 'Risk management'],
-    price: '₹15,000',
-    priceNote: 'starting',
-    duration: '1–2 weeks',
-  },
-  {
-    id: 'company',
-    title: 'Company Registration',
-    summary: 'Private limited, LLP and partnership incorporation with all documentation and post-registration compliance handled.',
-    icon: Building2,
-    features: ['Private limited company setup', 'LLP & partnership registration', 'Documentation & compliance', 'Post-registration support'],
-    price: '₹8,000',
-    priceNote: 'starting',
-    duration: '7–10 business days',
-  },
-];
+const icons = { itr: FileText, gst: Receipt, audit: ShieldCheck, company: Building2 };
+const services = SERVICES.map((s) => ({ ...s, icon: icons[s.id] }));
 
 const Services = () => {
   const [open, setOpen] = useState<string>('itr');

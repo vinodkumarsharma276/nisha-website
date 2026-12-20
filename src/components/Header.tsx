@@ -77,8 +77,7 @@ const Header = () => {
   const scrollToSection = (id: string) => {
     setIsMobileMenuOpen(false);
     if (!isHome) {
-      navigate('/');
-      setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 100);
+      navigate(`/#${id}`);
       return;
     }
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
@@ -119,7 +118,7 @@ const Header = () => {
             );
           })}
           <Link
-            to="/blog"
+            to="/blog/"
             onClick={() => setIsMobileMenuOpen(false)}
             aria-current={isBlogActive ? 'page' : undefined}
             className={`nav-tab text-[14.5px] font-medium ${isBlogActive ? 'text-ink' : 'text-ink-soft hover:text-ink'}`}
@@ -136,7 +135,7 @@ const Header = () => {
               </a>
             ))}
           </div>
-          <button onClick={() => scrollToSection('contact')} className="btn-primary py-2.5 px-5 text-sm">
+          <button onClick={() => scrollToSection('contact')} data-track="book_consultation_click" data-track-location="header" className="btn-primary py-2.5 px-5 text-sm">
             Book a consultation
             <ArrowUpRight className="arrow w-4 h-4" />
           </button>
@@ -169,7 +168,7 @@ const Header = () => {
               </button>
             ))}
             <Link
-              to="/blog"
+              to="/blog/"
               onClick={() => setIsMobileMenuOpen(false)}
               className="hero-in text-left font-display text-[34px] leading-none py-4 border-b border-line text-ink flex justify-between items-center"
               style={{ '--d': `${scrollNavLinks.length * 60}ms` } as React.CSSProperties}
@@ -179,7 +178,7 @@ const Header = () => {
             </Link>
           </nav>
 
-          <button onClick={() => scrollToSection('contact')} className="btn-primary mt-8 w-full">
+          <button onClick={() => scrollToSection('contact')} data-track="book_consultation_click" data-track-location="mobile_menu" className="btn-primary mt-8 w-full">
             Book a consultation
             <ArrowUpRight className="arrow w-4 h-4" />
           </button>
