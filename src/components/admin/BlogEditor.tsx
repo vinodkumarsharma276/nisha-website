@@ -1,20 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useEditor, EditorContent, Extension } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
-import Image from '@tiptap/extension-image';
-import Highlight from '@tiptap/extension-highlight';
-import { TableKit } from '@tiptap/extension-table';
-import { Placeholder } from '@tiptap/extensions';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { useEditor, EditorContent } from '@tiptap/react';
 import {
-  ArrowLeft, Sparkles, PanelRightOpen, PanelRightClose, Eye, PenLine, Wand2, Copy, Check, X,
+  ArrowLeft, Sparkles, PanelRightOpen, PanelRightClose, Eye, PenLine, Wand2, Copy, Check, X, FileUp,
 } from 'lucide-react';
 import EditorToolbar from './EditorToolbar';
 import AiImportDialog from './AiImportDialog';
+import { createEditorExtensions } from './editorExtensions';
 import { BLOG_CATEGORIES, categoryColors } from '../../data/blogs';
 import {
-  AI_PROMPT_TEMPLATE, countWords, hasSemanticHtml, htmlToText, isAiChatter, looksLikeMarkdown, makeExcerpt,
-  markdownToHtml, normalizeHtml, readTimeLabel, type ImportedDraft,
+  AI_PROMPT_TEMPLATE, countWords, firstMarkdownFile, htmlToText, isAiChatter, makeExcerpt, normalizeHtml,
+  parseAiDraft, readMarkdownFile, readTimeLabel, type ImportedDraft,
 } from '../../lib/blogContent';
 
 export interface BlogFormData {
@@ -40,27 +35,7 @@ interface Props {
   onClose: () => void;
 }
 
-/** Converts Markdown pasted from AI chat "Copy" buttons (plain text only) into rich content. */
-const MarkdownPaste = Extension.create({
-  name: 'markdownPaste',
-  addProseMirrorPlugins() {
-    const editor = this.editor;
-    return [
-      new Plugin({
-        key: new PluginKey('markdownPaste'),
-        props: {
-          handlePaste: (_view, event) => {
-            const text = event.clipboardData?.getData('text/plain') ?? '';
-            const html = event.clipboardData?.getData('text/html') ?? '';
-            if (editor.isActive('codeBlock') || hasSemanticHtml(html) || !looksLikeMarkdown(text)) return false;
-            editor.commands.insertContent(markdownToHtml(text));
-            return true;
-          },
-        },
-      }),
-    ];
-  },
-});
+const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
 
 const sameContent = (a: BlogFormData, b: BlogFormData) =>
   a.title === b.title && a.excerpt === b.excerpt && a.content === b.content &&
@@ -88,6 +63,11 @@ const BlogEditor = ({ initial, editingId, onSave, onClose }: Props) => {
   const [, setTick] = useState(0);
   const [copied, setCopied] = useState(false);
   const [keptChatter, setKeptChatter] = useState<string[]>([]);
+  const [importSeed, setImportSeed] = useState<{ text: string; fileName: string } | null>(null);
+  const [notice, setNotice] = useState('');
+  const [dragging, setDragging] = useState(false);
+  const dragDepth = useRef(0);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const savedRef = useRef(false);
 
@@ -105,19 +85,7 @@ const BlogEditor = ({ initial, editingId, onSave, onClose }: Props) => {
   const editor = useEditor({
     immediatelyRender: false,
     shouldRerenderOnTransaction: true,
-    extensions: [
-      StarterKit.configure({
-        heading: { levels: [2, 3, 4] },
-        link: { openOnClick: false, autolink: true, defaultProtocol: 'https' },
-      }),
-      Highlight,
-      Image,
-      TableKit.configure({ table: { resizable: false } }),
-      Placeholder.configure({
-        placeholder: 'Start writing… or paste straight from Gemini, Claude or Copilot — headings, lists, bold and tables are kept.',
-      }),
-      MarkdownPaste,
-    ],
+    extensions: createEditorExtensions(),
     content: initial.content || '',
     editorProps: {
       transformPastedHTML: normalizeHtml,
@@ -220,9 +188,10 @@ const BlogEditor = ({ initial, editingId, onSave, onClose }: Props) => {
     if (editor) setData((prev) => ({ ...prev, content: editor.isEmpty ? '' : editor.getHTML() }));
   };
 
-  const handleImport = (draft: ImportedDraft, how: 'replace' | 'insert') => {
+  const handleImport = (draft: ImportedDraft, how: 'replace' | 'insert', at?: number, source?: string) => {
     if (!editor) return;
     if (how === 'replace') editor.commands.setContent(draft.html);
+    else if (at != null) editor.commands.insertContentAt(Math.min(at, editor.state.doc.content.size), draft.html);
     else editor.commands.insertContent(draft.html);
     syncFromEditor();
     setData((prev) => ({
@@ -232,8 +201,51 @@ const BlogEditor = ({ initial, editingId, onSave, onClose }: Props) => {
       category: draft.category ?? prev.category,
     }));
     setShowImport(false);
-    setMode('write');
+    setImportSeed(null);
+    setMode('preview');
+    setNotice(`${source ? `Imported “${source}”` : 'Article imported'} — this is how it will look. Click Write to keep formatting.`);
     setError('');
+  };
+
+  /** Empty editor: load straight away. Otherwise insert at the drop point, or let Nisha choose replace / insert. */
+  const importMarkdownFile = async (file: File, dropPos?: number) => {
+    if (!editor) return;
+    let text: string;
+    try {
+      text = await readMarkdownFile(file);
+    } catch (err) {
+      setError((err as Error).message);
+      return;
+    }
+    if (editor.isEmpty) handleImport(parseAiDraft(text), 'replace', undefined, file.name);
+    else if (dropPos != null) handleImport(parseAiDraft(text), 'insert', dropPos, file.name);
+    else {
+      setImportSeed({ text, fileName: file.name });
+      setShowImport(true);
+    }
+  };
+
+  const resetDrag = () => {
+    dragDepth.current = 0;
+    setDragging(false);
+  };
+
+  const onFileDrop = (e: DragEvent) => {
+    if (!hasFiles(e)) return;
+    // Handle file drops here (capture phase) so ProseMirror / the browser never open the file.
+    e.preventDefault();
+    e.stopPropagation();
+    resetDrag();
+    const file = firstMarkdownFile(e.dataTransfer.files);
+    if (!file) {
+      const name = e.dataTransfer.files[0]?.name;
+      if (name) setError(`“${name}” isn’t a Markdown file. Only .md files can be dropped here.`);
+      return;
+    }
+    const pos = mode === 'write' && editor && !editor.isEmpty
+      ? editor.view.posAtCoords({ left: e.clientX, top: e.clientY })?.pos
+      : undefined;
+    importMarkdownFile(file, pos);
   };
 
   const restoreDraft = () => {
@@ -303,7 +315,20 @@ const BlogEditor = ({ initial, editingId, onSave, onClose }: Props) => {
     : isDirty ? 'Unsaved changes' : editingId != null ? 'No changes yet' : 'Drafts save automatically';
 
   return (
-    <div className="fixed inset-0 z-[60] flex flex-col bg-white text-[#0f172a]">
+    <div
+      className="fixed inset-0 z-[60] flex flex-col bg-white text-[#0f172a]"
+      onDragEnterCapture={(e) => { if (hasFiles(e)) { dragDepth.current += 1; setDragging(true); } }}
+      onDragLeaveCapture={(e) => { if (hasFiles(e) && --dragDepth.current <= 0) resetDrag(); }}
+      onDragOverCapture={(e) => { if (hasFiles(e)) e.preventDefault(); }}
+      onDropCapture={onFileDrop}
+    >
+      {dragging && (
+        <div className="pointer-events-none absolute inset-0 z-[65] m-3 rounded-2xl border-2 border-dashed border-[#0e7490] bg-[#0e7490]/5 flex items-end justify-center pb-10">
+          <p className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#0e7490] text-white text-sm font-medium shadow-lg">
+            <FileUp className="w-4 h-4" /> Drop a .md file to import it
+          </p>
+        </div>
+      )}
       {/* Top bar */}
       <header className="h-14 shrink-0 flex items-center gap-2 px-3 sm:px-4 border-b border-gray-200 bg-white">
         <button
@@ -324,6 +349,27 @@ const BlogEditor = ({ initial, editingId, onSave, onClose }: Props) => {
 
         <button
           type="button"
+          onClick={() => fileInputRef.current?.click()}
+          title="Upload a Markdown (.md) file"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium text-gray-700 border border-gray-300 hover:bg-gray-50"
+        >
+          <FileUp className="w-4 h-4" /> <span className="hidden sm:inline">Upload .md</span>
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".md,.markdown,.txt,text/markdown,text/plain"
+          className="hidden"
+          aria-label="Upload Markdown file"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (file) importMarkdownFile(file);
+          }}
+        />
+
+        <button
+          type="button"
           onClick={() => setShowImport(true)}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium text-[#0e7490] border border-[#0e7490]/30 hover:bg-[#0e7490]/5"
         >
@@ -336,7 +382,7 @@ const BlogEditor = ({ initial, editingId, onSave, onClose }: Props) => {
             role="tab"
             aria-selected={mode === 'write'}
             aria-label="Write"
-            onClick={() => setMode('write')}
+            onClick={() => { setMode('write'); setNotice(''); }}
             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-sm ${mode === 'write' ? 'bg-white shadow-sm font-medium' : 'text-gray-500'}`}
           >
             <PenLine className="w-4 h-4" /> <span className="hidden md:inline">Write</span>
@@ -390,6 +436,14 @@ const BlogEditor = ({ initial, editingId, onSave, onClose }: Props) => {
           </span>
           <button type="button" onClick={removeChatter} className="font-semibold underline">Remove {chatter.length > 1 ? 'them' : 'it'}</button>
           <button type="button" onClick={() => setKeptChatter((k) => [...k, ...chatter.map((c) => c.text)])} className="text-amber-700 hover:underline">Keep</button>
+        </div>
+      )}
+
+      {notice && mode === 'preview' && (
+        <div role="status" className="shrink-0 flex flex-wrap items-center gap-3 px-4 py-2 bg-[#0e7490]/5 border-b border-[#0e7490]/20 text-sm text-[#0e7490]">
+          <span className="flex-1 min-w-0">{notice}</span>
+          <button type="button" onClick={() => { setMode('write'); setNotice(''); }} className="font-semibold underline">Start formatting</button>
+          <button type="button" onClick={() => setNotice('')} aria-label="Dismiss notice"><X className="w-4 h-4" /></button>
         </div>
       )}
 
@@ -543,6 +597,7 @@ const BlogEditor = ({ initial, editingId, onSave, onClose }: Props) => {
                 <ul className="list-disc pl-4 space-y-1 text-[13px]">
                   <li>Paste straight into the editor — headings, lists, bold and tables are kept.</li>
                   <li><strong>Paste from AI</strong> also fills in the title, summary and category.</li>
+                  <li>Got a <strong>.md file</strong> from the AI? Click <strong>Upload .md</strong> or drop it on the editor.</li>
                   <li>Shortcuts: <code>##</code> heading, <code>-</code> list, <code>&gt;</code> quote, <code>**bold**</code>.</li>
                   <li>Drafts autosave on this device. <kbd>Ctrl</kbd>+<kbd>S</kbd> saves now.</li>
                 </ul>
@@ -558,8 +613,10 @@ const BlogEditor = ({ initial, editingId, onSave, onClose }: Props) => {
       {showImport && (
         <AiImportDialog
           hasContent={!!editor && !editor.isEmpty}
-          onImport={handleImport}
-          onClose={() => setShowImport(false)}
+          initialText={importSeed?.text}
+          initialFileName={importSeed?.fileName}
+          onImport={(draft, how) => handleImport(draft, how, undefined, importSeed?.fileName)}
+          onClose={() => { setShowImport(false); setImportSeed(null); }}
         />
       )}
     </div>

@@ -76,12 +76,15 @@ The conversation started with project familiarization (re-reading files) and evo
 The admin add/edit form (`/meadminblogs`) is now a full-screen writing mode (`src/components/admin/BlogEditor.tsx`), designed for articles drafted in Gemini / Claude / Copilot:
 
 - **Auth**: Supabase email/password (`src/lib/useAdminAuth.ts`); the old hardcoded `admin`/`admin123` login no longer exists.
-- **Paste from AI** dialog (`AiImportDialog.tsx`): parses Markdown with optional front matter (`title`, `excerpt`, `category`) or a leading `# Title`; a "Copy prompt" button gives an AI prompt that produces this format.
+- **Paste from AI** dialog (`AiImportDialog.tsx`): parses Markdown with optional front matter (`title`, `excerpt`, `category`) or a leading `# Title`; a "Copy prompt" button gives an AI prompt that produces this format. It also has an **Upload .md file** button and accepts a dropped `.md` file.
+- **Markdown file upload**: the top-bar **Upload .md** button (or dropping a `.md` / `.markdown` / `.txt` file anywhere on the editor, max 1 MB) loads the file, fills title / summary / category from its front matter and switches to the **Preview** tab; "Start formatting" returns to Write. If the article already has content, the button opens the dialog pre-filled (Replace / Insert) and a drop inserts at the drop point. Extra syntax: `==highlight==`, `<u>underline</u>`, task lists (`- [x]` → ☑ / ☐). Test file covering every toolbar feature: `docs/samples/blog-rich-text-sample.md`.
+- **Editor schema**: TipTap extensions live in `src/components/admin/editorExtensions.ts` (shared by the editor and tests); unsupported HTML (e.g. `<script>`, `<iframe>`) is dropped when content loads.
 - **Direct paste**: Markdown copied as plain text (Claude/Copilot copy buttons, VS Code) is converted to rich text; pasted HTML is normalised (H1→H2, Google Docs bold wrapper removed). Logic lives in `src/lib/blogContent.ts`.
 - **AI chat detection**: flags lines like "Sure! Here is…" / "Let me know if…" near the start/end with a one-click remove.
 - **Toolbar** (`EditorToolbar.tsx`): undo/redo, H2–H4, bold/italic/underline/strike/highlight/code, lists, quote, code block, divider, link, image URL, tables (row/column controls).
 - Read time is calculated from word count; summary auto-generates from the first paragraph if left empty; drafts autosave to `localStorage` (`nisha-blog-draft:<id|new>`) with a restore banner.
 - Shared article typography is the `.prose` block in `src/index.css` (editor, preview and public `/blog` modal all use it). The site footer is hidden on `/meadmin*` routes.
+- **Tests**: Vitest + jsdom + React Testing Library (`npm test`, or `npm run test:watch`). Tests sit next to the code (`*.test.ts(x)`); setup and jsdom layout stubs for ProseMirror are in `src/test/setup.ts`.
 
 ---
 

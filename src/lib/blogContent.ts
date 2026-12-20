@@ -1,5 +1,22 @@
-import { marked } from 'marked';
+import { Marked, type TokenizerAndRendererExtension } from 'marked';
 import { BLOG_CATEGORIES } from '../data/blogs';
+
+/** `==text==` → <mark>text</mark> (rendered by the editor's Highlight mark). */
+const highlightSyntax: TokenizerAndRendererExtension = {
+  name: 'highlight',
+  level: 'inline',
+  start: (src) => src.indexOf('=='),
+  tokenizer(src) {
+    const m = /^==(?=[^\s=])([\s\S]*?[^\s=])==(?!=)/.exec(src);
+    if (!m) return undefined;
+    return { type: 'highlight', raw: m[0], text: m[1], tokens: this.lexer.inlineTokens(m[1]) };
+  },
+  renderer(token) {
+    return `<mark>${this.parser.parseInline(token.tokens ?? [])}</mark>`;
+  },
+};
+
+const markdown = new Marked({ gfm: true, breaks: false, async: false, extensions: [highlightSyntax] });
 
 /** Prompt Nisha can paste into Gemini / Claude / Copilot so the answer imports cleanly. */
 export const AI_PROMPT_TEMPLATE = `Write a blog article for my website (I am a tax, GST & compliance professional in India) about:
@@ -45,7 +62,10 @@ export function normalizeHtml(html: string): string {
   doc.querySelectorAll('b[id^="docs-internal-guid"]').forEach((el) => el.replaceWith(...Array.from(el.childNodes)));
   doc.querySelectorAll('h1').forEach((el) => retag(el, 'h2'));
   doc.querySelectorAll('h5, h6').forEach((el) => retag(el, 'h4'));
-  doc.querySelectorAll('input[type="checkbox"]').forEach((el) => el.remove());
+  // Task-list checkboxes can't be edited in the article; keep their state as a symbol.
+  doc.querySelectorAll('input[type="checkbox"]').forEach((el) => {
+    el.replaceWith(doc.createTextNode(el.hasAttribute('checked') ? '☑' : '☐'));
+  });
   return doc.body.innerHTML;
 }
 
@@ -56,7 +76,7 @@ function retag(el: Element, tag: string) {
 }
 
 export function markdownToHtml(md: string): string {
-  const html = marked.parse(md, { gfm: true, breaks: false, async: false }) as string;
+  const html = markdown.parse(md) as string;
   // Drop newlines marked puts between block tags so they don't become stray text nodes.
   return normalizeHtml(html.replace(/(<\/(?:p|h[1-6]|li|ul|ol|blockquote|pre|table|thead|tbody|tr|th|td)>|<(?:ul|ol|li|blockquote|table|thead|tbody|tr)(?:\s[^>]*)?>|<hr\s*\/?>)\n+/g, '$1'));
 }
@@ -73,7 +93,7 @@ export interface ImportedDraft {
  * (title / excerpt / category) and an optional leading "# Title" line.
  */
 export function parseAiDraft(raw: string): ImportedDraft {
-  let text = raw.replace(/\r\n/g, '\n').trim();
+  let text = raw.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim();
 
   const fenced = text.match(/^```(?:markdown|md)?\s*\n([\s\S]*?)\n```\s*$/i);
   if (fenced) text = fenced[1].trim();
@@ -109,6 +129,33 @@ export function parseAiDraft(raw: string): ImportedDraft {
 
 function stripInlineMarkdown(s: string): string {
   return s.replace(/[*_`]/g, '').trim();
+}
+
+export const MAX_MARKDOWN_BYTES = 1024 * 1024;
+const MARKDOWN_EXT = /\.(md|markdown|mdown|mkd|txt)$/i;
+const MARKDOWN_MIME = /^text\/(markdown|x-markdown|plain)$/i;
+
+/** True for .md / .markdown / .txt files (Windows often reports an empty MIME type for .md). */
+export function isMarkdownFile(file: Pick<File, 'name' | 'type'>): boolean {
+  return MARKDOWN_EXT.test(file.name) || MARKDOWN_MIME.test(file.type);
+}
+
+/** Reads a Markdown file as text; throws an Error with a user-facing message when it can't be used. */
+export async function readMarkdownFile(file: File): Promise<string> {
+  if (!isMarkdownFile(file)) {
+    throw new Error(`“${file.name}” isn’t a Markdown file. Choose a .md file (or .txt).`);
+  }
+  if (file.size > MAX_MARKDOWN_BYTES) {
+    throw new Error(`“${file.name}” is too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Markdown files must be under 1 MB.`);
+  }
+  const text = (await file.text()).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  if (!text.trim()) throw new Error(`“${file.name}” is empty.`);
+  return text;
+}
+
+/** First Markdown file in a drag-and-drop / file-input list, if any. */
+export function firstMarkdownFile(files: FileList | File[] | null | undefined): File | undefined {
+  return Array.from(files ?? []).find(isMarkdownFile);
 }
 
 export function htmlToText(html: string): string {
