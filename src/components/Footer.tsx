@@ -1,4 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { analyticsConfigured, openConsentSettings } from '../lib/analytics';
 import { Linkedin, Twitter, Youtube, ArrowUp } from 'lucide-react';
 
 const socials = [
@@ -14,8 +15,7 @@ const Footer = () => {
 
   const scrollTo = (id: string) => {
     if (location.pathname !== '/') {
-      navigate('/');
-      setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 100);
+      navigate(`/#${id}`);
       return;
     }
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
@@ -72,7 +72,7 @@ const Footer = () => {
                 </li>
               ))}
               <li>
-                <Link to="/blog" className="hover:text-paper transition-colors">
+                <Link to="/blog/" className="hover:text-paper transition-colors">
                   Blog
                 </Link>
               </li>
@@ -90,7 +90,17 @@ const Footer = () => {
         </div>
 
         <div className="pt-8 flex flex-col-reverse sm:flex-row items-center justify-between gap-4 text-xs text-paper/45">
-          <p>© {currentYear} Nisha Sharma. All rights reserved.</p>
+          <p>
+            © {currentYear} Nisha Sharma. All rights reserved.
+            {analyticsConfigured() && (
+              <>
+                {' · '}
+                <button onClick={openConsentSettings} className="underline underline-offset-2 hover:text-paper transition-colors">
+                  Cookie settings
+                </button>
+              </>
+            )}
+          </p>
           <button
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
             className="group inline-flex items-center gap-2 hover:text-paper transition-colors"

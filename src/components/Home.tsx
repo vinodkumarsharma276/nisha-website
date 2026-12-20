@@ -91,7 +91,7 @@ const Home = () => {
           </p>
 
           <div className="hero-in mt-9 flex flex-col sm:flex-row gap-3" style={{ '--d': '680ms' } as CSSProperties}>
-            <button onClick={() => scrollTo('contact')} className="btn-primary">
+            <button onClick={() => scrollTo('contact')} data-track="book_consultation_click" data-track-location="hero" className="btn-primary">
               Book a free consultation
               <ArrowRight className="arrow w-4 h-4" />
             </button>

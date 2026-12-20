@@ -1,29 +1,9 @@
 import { Plus } from 'lucide-react';
 import SectionHeading from './ui/SectionHeading';
 import Reveal from './ui/Reveal';
+import { FAQS } from '../data/site';
 
-const faqs = [
-  {
-    q: 'How much will my work cost?',
-    a: 'Each service has a transparent starting price (for example, ITR filing from ₹1,500). The exact fee depends on the complexity of your case — you get a clear quote upfront after our first conversation, before any work starts.',
-  },
-  {
-    q: 'What documents do I need for filing my ITR?',
-    a: 'Usually your PAN and Aadhaar, Form 16 or salary slips, bank statements and interest certificates, proofs for deductions (80C, 80D and so on), capital-gains statements if you invest, and your AIS / Form 26AS.',
-  },
-  {
-    q: 'What is the difference between GSTR-1 and GSTR-3B?',
-    a: 'GSTR-1 reports the details of your outward supplies (your sales invoices). GSTR-3B is the summary return where you declare totals, claim input tax credit and actually pay the GST due. Both need to match — mismatches are a common trigger for notices.',
-  },
-  {
-    q: 'I received a notice from the Income Tax department. Can you help?',
-    a: 'Yes. Assessments and appeals are part of my income-tax work. Share the notice and I\'ll explain what it means, what is being asked, and how we should respond — and by when.',
-  },
-  {
-    q: 'How quickly will you get back to me?',
-    a: 'Every enquiry sent through the contact form gets a reply within 24 hours.',
-  },
-];
+const faqs = FAQS;
 
 const FAQ = () => (
   <section id="faq" className="bg-paper py-24 lg:py-32">

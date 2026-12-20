@@ -1,6 +1,7 @@
 import { Send, Mail, MapPin, Clock, CheckCircle2, ArrowUpRight } from 'lucide-react';
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { trackEvent } from '../lib/analytics';
 import Reveal from './ui/Reveal';
 
 const topics = ['ITR filing', 'GST', 'Tax audit', 'Company registration', 'Tax notice', 'Something else'];
@@ -54,6 +55,7 @@ const Contact = () => {
       return;
     }
 
+    trackEvent('generate_lead', { form: 'contact', topic: topics.includes(formData.subject) ? formData.subject : 'Custom' });
     setIsSubmitted(true);
     setFormData({ name: '', email: '', subject: '', message: '' });
   };

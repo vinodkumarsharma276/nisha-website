@@ -40,14 +40,4 @@ export const supabase = supabaseUrl && supabaseAnonKey
   ? createClient(supabaseUrl, supabaseAnonKey)
   : null
 
-export interface Blog {
-  id?: number
-  title: string
-  excerpt: string
-  content: string
-  date: string
-  readTime: string
-  category: string
-  views: string
-  created_at?: string
-}
+export type { Blog } from './blogPosts'

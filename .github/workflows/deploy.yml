@@ -3,6 +3,11 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [ "main" ]
+  # Daily rebuild so newly published articles get their own pre-built page and a sitemap
+  # entry (07:00 IST). Run it manually from the Actions tab right after publishing, too.
+  schedule:
+    - cron: "30 1 * * *"
+  workflow_dispatch:
 
 # Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
 permissions:
@@ -34,11 +39,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
         
+      # Also pre-renders one HTML page per article from Supabase (read-only) and writes sitemap.xml.
+      # Fails rather than deploying a site without articles if Supabase can't be read.
       - name: Build
         run: npm run build
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          # Google Analytics 4 Measurement ID (G-XXXXXXXXXX), a repository *variable* (it's public).
+          # Analytics stays off until it is set.
+          VITE_GA_MEASUREMENT_ID: ${{ vars.VITE_GA_MEASUREMENT_ID }}
         
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

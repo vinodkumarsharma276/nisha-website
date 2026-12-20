@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { Mail, RefreshCw, Trash2, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { optOutOfAnalytics } from '../lib/analytics';
 
 interface ContactMessage {
   id: number;
@@ -52,6 +53,7 @@ const AdminMessages = () => {
     }
     supabase.auth.getSession().then(({ data }) => {
       setIsAuthenticated(!!data.session);
+      if (data.session) optOutOfAnalytics();
       setAuthChecked(true);
     });
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -91,6 +93,7 @@ const AdminMessages = () => {
       setLoginError(err.message || 'Invalid email or password');
       return;
     }
+    optOutOfAnalytics();
     setIsAuthenticated(true);
     setEmail('');
     setPassword('');

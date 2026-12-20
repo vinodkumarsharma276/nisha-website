@@ -88,17 +88,50 @@ The admin add/edit form (`/meadminblogs`) is now a full-screen writing mode (`sr
 
 ---
 
+## SEO & Google Analytics (Dec 2026 update)
+
+**Clean URLs.** The site now uses `BrowserRouter` with real paths (`/blog/`, `/blog/<slug>/`) instead of hash URLs, so Google can index every article. Old links such as `/#/blog` or `/#/meadminblogs` are converted to the real path in `src/main.tsx` (`src/lib/legacyUrl.ts`). In-page anchors like `/#contact` work from any page.
+
+**One page per article.** `/blog/:slug` (`src/components/BlogArticle.tsx`) replaces the old modal. Slugs come from the title (`src/lib/blogPosts.ts`, no database column), so **renaming an article changes its URL**. Unknown slugs show a noindex "Article not found" page.
+
+**Pre-rendered HTML.** After `vite build`, the plugin `scripts/prerender.ts` reads articles from Supabase (anon key, read-only) and writes `dist/index.html`, `dist/blog/index.html`, `dist/blog/<slug>/index.html` and noindex copies of the admin pages, plus `dist/sitemap.xml`. Each page has its own title, description, canonical URL, Open Graph / Twitter tags and JSON-LD, so WhatsApp, LinkedIn and X previews are correct. Article pages also contain the article text and an embedded JSON copy (`#prerender-data`) that React uses for an instant first paint. In CI (`CI` set) the build fails if Supabase can't be read, so a broken fetch never deploys a site without articles.
+
+**Head tags at runtime.** `useSeo()` (`src/lib/seo.ts`) swaps the `data-seo` tags between `<!--seo:start-->` and `<!--seo:end-->` in `index.html`. All tag and JSON-LD builders are pure functions in `src/lib/seoMeta.ts` (shared with the build step). Business facts (services, prices, FAQ, address, hours, socials) live in `src/data/site.ts`, which also drives the Services and FAQ sections. Wording is "Tax & GST consultant"; don't use "Chartered Accountant".
+
+**Structured data.** The home page has `AccountingService`/`ProfessionalService` (Mayur Vihar Phase-3, Delhi, hours, services and starting prices), `Person`, `WebSite` and `FAQPage`. `/blog/` has `Blog` and `BreadcrumbList`. Each article has `BlogPosting` and `BreadcrumbList`.
+
+**New articles.** An article published from the admin opens straight away: GitHub Pages serves `public/404.html`, which hands the path to the app. Its pre-built page and sitemap entry arrive with the next build. `.github/workflows/deploy.yml` rebuilds **daily at 07:00 IST** and has a **Run workflow** button (Actions → Deploy to GitHub Pages) for publishing straight away.
+
+**Static files.** `public/robots.txt` (allows everything, points to the sitemap; admin URLs are deliberately not listed), `favicon.svg` / `favicon.ico`, `apple-touch-icon.png`, `icon-192.png` / `icon-512.png`, `site.webmanifest` and `og-image.png` (1200×630 share card).
+
+### Google Analytics 4 (`src/lib/analytics.ts`)
+
+- Runs only in production builds when `VITE_GA_MEASUREMENT_ID` is a valid `G-…` ID. In GitHub Actions this is the **repository variable** (not a secret, since the ID is public): `gh variable set VITE_GA_MEASUREMENT_ID --body G-XXXXXXXXXX`, then re-run the deploy workflow.
+- Consent first: `ConsentBanner` asks Accept/Decline, and gtag.js loads only after Accept (ads signals always denied). The footer's **Cookie settings** link reopens the banner. Choices are stored in `localStorage` (`nisha-analytics-consent`).
+- Admin pages are never tracked. Logging into any admin page sets `nisha-analytics-optout` so that browser (Nisha's own) is excluded. `?analytics=off` / `?analytics=on` toggle this on any device.
+- Events: `page_view` (each route change, sent by `AnalyticsTracker`), `generate_lead` (contact form sent, with topic), `book_consultation_click` (`link_location`: header / mobile_menu / hero / article), `email_click`, `social_click` (`network`), `blog_article_view`, `blog_read` (scrolled to the end), `blog_filter` (`category`). Clicks are tracked by one delegated listener: add `data-track="event_name"` (and optional `data-track-location`) to any element.
+- In GA4, mark `generate_lead` (and optionally `book_consultation_click`) as **key events** to see conversions.
+
+### Google Search Console (one-time, manual)
+
+1. search.google.com/search-console → Add property → **Domain** → `canishasharma.com` → add the TXT record at the domain registrar.
+2. Sitemaps → submit `https://canishasharma.com/sitemap.xml`.
+3. Optionally link Search Console to the GA4 property (GA4 Admin → Product links).
+
+---
+
 ## Current Routes
 
 - `/` – Main portfolio (Home, Services, Process, Projects, Testimonials, Experience, Contact + teaser)
-- `/blog` – Dedicated blog listing (cards + full article modal). Pulls from backend.
-- `/meadminblogs` – Admin add form (auth + rich text + preview).
+- `/blog/` – Blog listing (cards link to article pages). Pulls from backend.
+- `/blog/<slug>/` – Article page (pre-rendered at build time).
+- `/meadminblogs`, `/meadminmessages`, `/meadmindeadlines` – Admin (noindex, never tracked).
 
 ---
 
 ## Key Files & Architecture
 
-- **Routing**: `src/main.tsx` (HashRouter), `src/App.tsx` (Routes + MainContent + teaser)
+- **Routing**: `src/main.tsx` (BrowserRouter + legacy `/#/` redirect), `src/App.tsx` (Routes + MainContent + teaser)
 - **Blog Data**:
   - `src/lib/supabase.ts` (client + table schema + interface)
   - `src/data/blogs.ts` (static seed + docs on storage options)
@@ -155,7 +188,7 @@ npm run dev
 - **No images** in rich text yet (extension installed but not wired with upload).
 - **Column casing**: `readTime` is quoted in SQL; mapping code handles `readTime` / `read_time`.
 - **Static seed**: Original 3 blogs in `src/data/blogs.ts`. Merged in list.
-- **GH Pages routing**: Relies on `public/404.html` + HashRouter.
+- **GH Pages routing**: Pre-rendered `<route>/index.html` files, with `public/404.html` as the fallback for articles published since the last build (see SEO section).
 - **Debugging**: Console `[DEBUG]` logs + on-page count on `/blog` are very helpful.
 
 ---

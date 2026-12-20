@@ -1,11 +1,13 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
     <meta charset="utf-8">
-    <title>Redirecting...</title>
+    <meta name="robots" content="noindex">
+    <title>Redirecting…</title>
     <script>
-      // GitHub Pages serves this for unknown paths (e.g. /admin, /blog).
-      // The app uses hash routing, so send /some/path → /#/some/path.
+      // GitHub Pages serves this for paths without a pre-built page (for example an article
+      // published since the last build). Hand the path to the app as /#/<path>; src/main.tsx
+      // turns it back into the real URL and the router opens the right page.
       var l = window.location;
       var route = l.pathname.replace(/^\/+|\/+$/g, '');
       l.replace(l.origin + '/' + l.search + '#/' + route);
