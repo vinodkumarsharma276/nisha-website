@@ -1,16 +1,24 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, Clock } from 'lucide-react';
-import { fetchBlogs } from '../lib/blogs';
-import { blogPath, type BlogPost } from '../lib/blogPosts';
+import { embedded, loadHomeData } from '../lib/blogs';
+import { blogPath } from '../lib/blogPosts';
+import type { BlogSummary, HomeData } from '../lib/siteData';
 import SectionHeading from './ui/SectionHeading';
 import Reveal from './ui/Reveal';
 
 const BlogTeaser = () => {
-  const [blogs, setBlogs] = useState<BlogPost[]>([]);
+  const [blogs, setBlogs] = useState<BlogSummary[]>(() => embedded<HomeData>('home')?.latest ?? []);
 
   useEffect(() => {
-    fetchBlogs().then((all) => setBlogs(all.slice(0, 3)));
+    if (blogs.length) return;
+    let alive = true;
+    loadHomeData().then((data) => alive && data && setBlogs(data.latest));
+    return () => {
+      alive = false;
+    };
+    // Only on mount: the build-time copy (if any) is already current.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (

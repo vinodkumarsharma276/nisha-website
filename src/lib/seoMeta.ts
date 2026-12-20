@@ -8,6 +8,7 @@
  */
 import { FAQS, SERVICES, SITE, SOCIAL_LINKS } from '../data/site';
 import { blogDateISO, blogPath, type BlogPost } from './blogPosts';
+import { blogListPath, type BlogPageData } from './siteData';
 
 type JsonLd = Record<string, unknown>;
 
@@ -243,18 +244,36 @@ export function homeMeta(): PageMeta {
   };
 }
 
-export function blogIndexMeta(posts: BlogPost[]): PageMeta {
-  const path = blogPath();
+export interface BlogListing {
+  posts: Pick<BlogPost, 'title' | 'slug' | 'date' | 'created_at'>[];
+  page?: number;
+  topic?: { name: string; slug: string } | null;
+}
+
+export function blogIndexMeta({ posts, page = 1, topic = null }: BlogListing): PageMeta {
+  const path = blogListPath(page, topic?.slug);
+  const pageSuffix = page > 1 ? ` — Page ${page}` : '';
+  const title = topic
+    ? `${topic.name} Articles${pageSuffix} — Tax & GST Blog | Nisha Sharma`
+    : `Tax & GST Blog${pageSuffix} — Practical Guides for Indian Taxpayers | Nisha Sharma`;
+  const description = topic
+    ? `Plain-English articles on ${topic.name} for individuals and small businesses in India, by tax consultant Nisha Sharma.${page > 1 ? ` Page ${page}.` : ''}`
+    : `Plain-English guides on income tax, ITR filing, GST returns, tax planning and compliance for individuals and small businesses in India, by tax consultant Nisha Sharma.${page > 1 ? ` Page ${page}.` : ''}`;
+  const crumbs = [
+    { name: 'Home', path: '/' },
+    { name: 'Blog', path: blogPath() },
+    ...(topic ? [{ name: topic.name, path: blogListPath(1, topic.slug) }] : []),
+    ...(page > 1 ? [{ name: `Page ${page}`, path }] : []),
+  ];
   return {
     path,
-    title: 'Tax & GST Blog — Practical Guides for Indian Taxpayers | Nisha Sharma',
-    description:
-      'Plain-English guides on income tax, ITR filing, GST returns, tax planning and compliance for individuals and small businesses in India, by tax consultant Nisha Sharma.',
+    title,
+    description,
     jsonLd: [
       {
         '@context': 'https://schema.org',
         '@type': 'Blog',
-        '@id': `${absoluteUrl(path)}#blog`,
+        '@id': `${absoluteUrl(blogPath())}#blog`,
         url: absoluteUrl(path),
         name: 'Blogs by Nisha Sharma',
         inLanguage: SITE.language,
@@ -266,10 +285,7 @@ export function blogIndexMeta(posts: BlogPost[]): PageMeta {
           ...(blogDateISO(p) ? { datePublished: blogDateISO(p) } : {}),
         })),
       },
-      breadcrumbLd([
-        { name: 'Home', path: '/' },
-        { name: 'Blog', path },
-      ]),
+      breadcrumbLd(crumbs),
     ],
   };
 }
@@ -376,24 +392,36 @@ export function renderArticleBody(post: BlogPost): string {
 </article></main>`;
 }
 
-export function renderBlogIndexBody(posts: BlogPost[]): string {
+export function renderBlogIndexBody(listing: BlogPageData): string {
   const e = escapeHtml;
+  const { posts, page, totalPages, topic, topics } = listing;
   const items = posts
     .map(
       (p) => `<li class="py-5 border-b border-line"><a class="font-display text-xl text-ink" href="${blogPath(p.slug)}">${e(p.title)}</a>
 <p class="mt-2 text-ink-soft">${e(p.excerpt || '')}</p></li>`,
     )
     .join('\n');
+  const topicLinks = topics
+    .map((t) => `<li><a href="${blogListPath(1, t.slug)}">${e(t.name)}</a></li>`)
+    .join('');
+  const pager = [
+    page > 1 ? `<a rel="prev" href="${blogListPath(page - 1, topic?.slug)}">Newer articles</a>` : '',
+    page < totalPages ? `<a rel="next" href="${blogListPath(page + 1, topic?.slug)}">Older articles</a>` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return `${header}<main class="bg-paper"><div class="max-w-3xl mx-auto px-5 sm:px-8 py-12">
-<nav aria-label="Breadcrumb" class="text-sm text-ink-soft"><a href="/">Home</a></nav>
-<h1 class="font-display text-ink mt-6 text-4xl">Blogs by ${e(SITE.name)}</h1>
+<nav aria-label="Breadcrumb" class="text-sm text-ink-soft"><a href="/">Home</a>${topic ? ` / <a href="${blogPath()}">Blog</a>` : ''}</nav>
+<h1 class="font-display text-ink mt-6 text-4xl">${topic ? `${e(topic.name)} articles` : `Blogs by ${e(SITE.name)}`}${page > 1 ? ` — page ${page}` : ''}</h1>
 <p class="mt-4 text-ink-soft">Practical guides on GST, tax planning, compliance, and financial management for Indian businesses and professionals.</p>
+${topicLinks ? `<ul class="mt-6 flex flex-wrap gap-4 text-sm">${topicLinks}</ul>` : ''}
 <ul class="mt-8">${items}</ul>
+${pager ? `<nav aria-label="Pagination" class="mt-8">${pager}</nav>` : ''}
 </div></main>`;
 }
 
 /** Shown only to visitors and crawlers without JavaScript. */
-export function renderHomeNoscript(posts: BlogPost[]): string {
+export function renderHomeNoscript(posts: Pick<BlogPost, 'title' | 'slug'>[]): string {
   const e = escapeHtml;
   return `<noscript><main style="max-width:48rem;margin:0 auto;padding:6rem 1.25rem">
 <h1>${e(SITE.name)} — ${e(SITE.jobTitle)} in ${e(SITE.locality)}, ${e(SITE.region)}</h1>

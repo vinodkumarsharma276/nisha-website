@@ -72,10 +72,16 @@ function MainContent() {
 
 function App() {
   // Admin tools are work screens, not marketing pages: no site footer there.
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
   const isAdmin = isAdminPath(pathname);
   // Admin pages must never be indexed.
   useSeo(isAdmin ? adminMeta(pathname) : null);
+
+  // New page (article, next page of the list…) starts at the top; in-page #section links scroll themselves.
+  useEffect(() => {
+    if (!hash) window.scrollTo(0, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
 
   return (
     <div className="font-sans overflow-x-clip">
@@ -85,6 +91,9 @@ function App() {
         <Routes>
           <Route path="/" element={<MainContent />} />
           <Route path="/blog" element={<BlogList />} />
+          <Route path="/blog/page/:page" element={<BlogList />} />
+          <Route path="/blog/topic/:topic" element={<BlogList />} />
+          <Route path="/blog/topic/:topic/page/:page" element={<BlogList />} />
           <Route path="/blog/:slug" element={<BlogArticle />} />
           <Route path="/meadminblogs" element={<AdminBlogForm />} />
           <Route path="/meadminmessages" element={<AdminMessages />} />

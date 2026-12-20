@@ -92,3 +92,23 @@ export function upcomingStandardDeadlines(today: Date, count: number): Deadline[
   const todayISO = toISODate(today.getFullYear(), today.getMonth() + 1, today.getDate());
   return [...standardDeadlines(fy), ...standardDeadlines(fy + 1)].filter((d) => d.due_date >= todayISO).slice(0, count);
 }
+
+/**
+ * Next `count` deadlines from `today` out of Nisha's curated list (any order, may include past
+ * dates). Falls back to the standard dates when the list has nothing upcoming, and tops it up
+ * with standard dates after the last curated one when it runs short near the end of the FY.
+ */
+export function pickUpcomingDeadlines(curated: Deadline[], today: Date, count: number): { items: Deadline[]; source: 'db' | 'standard' } {
+  const todayISO = toISODate(today.getFullYear(), today.getMonth() + 1, today.getDate());
+  const items = curated
+    .filter((d) => d.due_date >= todayISO)
+    .sort((a, b) => a.due_date.localeCompare(b.due_date))
+    .slice(0, count);
+  if (items.length === 0) return { items: upcomingStandardDeadlines(today, count), source: 'standard' };
+  if (items.length < count) {
+    const last = items[items.length - 1].due_date;
+    const extra = upcomingStandardDeadlines(today, 60).filter((d) => d.due_date > last);
+    items.push(...extra.slice(0, count - items.length));
+  }
+  return { items, source: 'db' };
+}
