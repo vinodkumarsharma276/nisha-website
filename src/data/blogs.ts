@@ -57,8 +57,12 @@ export const blogs: Blog[] = [
   }
 ];
 
+export const BLOG_CATEGORIES = ['Tax Law', 'GST', 'Compliance', 'Business Finance', 'Personal Finance'] as const;
+
 export const categoryColors: Record<string, string> = {
   'Tax Law': 'bg-blue-50 text-blue-700',
+  'GST': 'bg-violet-50 text-violet-700',
+  'Compliance': 'bg-rose-50 text-rose-700',
   'Business Finance': 'bg-emerald-50 text-emerald-700',
   'Personal Finance': 'bg-amber-50 text-amber-700',
 };

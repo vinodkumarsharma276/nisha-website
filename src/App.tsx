@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Header from './components/Header';
 import Home from './components/Home';
 import Services from './components/Services';
@@ -37,6 +37,9 @@ function MainContent() {
 }
 
 function App() {
+  // Admin tools are work screens, not marketing pages: no site footer there.
+  const isAdmin = useLocation().pathname.startsWith('/meadmin');
+
   return (
     <div className="font-sans overflow-x-clip">
       <Header />
@@ -52,7 +55,7 @@ function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
-      <Footer />
+      {!isAdmin && <Footer />}
     </div>
   );
 }

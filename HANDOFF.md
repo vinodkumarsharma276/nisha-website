@@ -71,6 +71,20 @@ The conversation started with project familiarization (re-reading files) and evo
 
 ---
 
+## Blog Editor (Dec 2026 update)
+
+The admin add/edit form (`/meadminblogs`) is now a full-screen writing mode (`src/components/admin/BlogEditor.tsx`), designed for articles drafted in Gemini / Claude / Copilot:
+
+- **Auth**: Supabase email/password (`src/lib/useAdminAuth.ts`); the old hardcoded `admin`/`admin123` login no longer exists.
+- **Paste from AI** dialog (`AiImportDialog.tsx`): parses Markdown with optional front matter (`title`, `excerpt`, `category`) or a leading `# Title`; a "Copy prompt" button gives an AI prompt that produces this format.
+- **Direct paste**: Markdown copied as plain text (Claude/Copilot copy buttons, VS Code) is converted to rich text; pasted HTML is normalised (H1→H2, Google Docs bold wrapper removed). Logic lives in `src/lib/blogContent.ts`.
+- **AI chat detection**: flags lines like "Sure! Here is…" / "Let me know if…" near the start/end with a one-click remove.
+- **Toolbar** (`EditorToolbar.tsx`): undo/redo, H2–H4, bold/italic/underline/strike/highlight/code, lists, quote, code block, divider, link, image URL, tables (row/column controls).
+- Read time is calculated from word count; summary auto-generates from the first paragraph if left empty; drafts autosave to `localStorage` (`nisha-blog-draft:<id|new>`) with a restore banner.
+- Shared article typography is the `.prose` block in `src/index.css` (editor, preview and public `/blog` modal all use it). The site footer is hidden on `/meadmin*` routes.
+
+---
+
 ## Current Routes
 
 - `/` – Main portfolio (Home, Services, Process, Projects, Testimonials, Experience, Contact + teaser)
