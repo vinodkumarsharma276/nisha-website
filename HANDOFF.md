@@ -106,17 +106,18 @@ The admin add/edit form (`/meadminblogs`) is now a full-screen writing mode (`sr
 
 ### Google Analytics 4 (`src/lib/analytics.ts`)
 
+- Property: account "Nisha Sharma" → property "canishasharma.com" (owner nishashrm75@gmail.com), Measurement ID `G-8ZC7JJKVSX`. Enhanced measurement's "page changes based on browser history" is off because the app sends its own `page_view` per route (leaving it on would double-count).
 - Runs only in production builds when `VITE_GA_MEASUREMENT_ID` is a valid `G-…` ID. In GitHub Actions this is the **repository variable** (not a secret, since the ID is public): `gh variable set VITE_GA_MEASUREMENT_ID --body G-XXXXXXXXXX`, then re-run the deploy workflow.
 - Consent first: `ConsentBanner` asks Accept/Decline, and gtag.js loads only after Accept (ads signals always denied). The footer's **Cookie settings** link reopens the banner. Choices are stored in `localStorage` (`nisha-analytics-consent`).
 - Admin pages are never tracked. Logging into any admin page sets `nisha-analytics-optout` so that browser (Nisha's own) is excluded. `?analytics=off` / `?analytics=on` toggle this on any device.
 - Events: `page_view` (each route change, sent by `AnalyticsTracker`), `generate_lead` (contact form sent, with topic), `book_consultation_click` (`link_location`: header / mobile_menu / hero / article), `email_click`, `social_click` (`network`), `blog_article_view`, `blog_read` (scrolled to the end), `blog_filter` (`category`). Clicks are tracked by one delegated listener: add `data-track="event_name"` (and optional `data-track-location`) to any element.
 - In GA4, mark `generate_lead` (and optionally `book_consultation_click`) as **key events** to see conversions.
 
-### Google Search Console (one-time, manual)
+### Google Search Console
 
-1. search.google.com/search-console → Add property → **Domain** → `canishasharma.com` → add the TXT record at the domain registrar.
-2. Sitemaps → submit `https://canishasharma.com/sitemap.xml`.
-3. Optionally link Search Console to the GA4 property (GA4 Admin → Product links).
+- URL-prefix property `https://canishasharma.com/` owned by nishashrm75@gmail.com, verified with the file `public/googlea23f9b2a86436373.html`. **Don't delete or rename that file**, or the site loses verification.
+- Sitemap submitted: `https://canishasharma.com/sitemap.xml`. Search data (queries, clicks, positions) appears under Performance after a few days.
+- Optional: link it to GA4 (GA4 Admin → Product links → Search Console links).
 
 ---
 
