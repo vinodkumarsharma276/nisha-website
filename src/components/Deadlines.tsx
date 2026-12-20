@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, BellRing } from 'lucide-react';
 import SectionHeading from './ui/SectionHeading';
 import Reveal from './ui/Reveal';
-import { fetchUpcomingDeadlines } from '../lib/deadlines';
-import { parseISODate, upcomingStandardDeadlines, type Deadline, type DeadlineKind } from '../lib/deadlineRules';
+import { embedded, loadHomeData } from '../lib/blogs';
+import type { HomeData } from '../lib/siteData';
+import { parseISODate, pickUpcomingDeadlines, type Deadline, type DeadlineKind } from '../lib/deadlineRules';
 
 const DAY = 86_400_000;
 
@@ -18,18 +19,20 @@ const shortDate = (iso: string) => parseISODate(iso).toLocaleDateString('en-IN',
 
 const Deadlines = () => {
   const today = useMemo(() => new Date(), []);
-  // Render standard dates instantly, then swap in Nisha's curated list from Supabase.
-  const [items, setItems] = useState<Deadline[]>(() => upcomingStandardDeadlines(today, 5));
+  // Nisha's curated list comes from the build (embedded in the page or /data/home.json);
+  // standard statutory dates show until it arrives, or if it is unavailable.
+  const [items, setItems] = useState<Deadline[]>(() => pickUpcomingDeadlines(embedded<HomeData>('home')?.deadlines ?? [], today, 5).items);
 
   useEffect(() => {
+    if (embedded<HomeData>('home')) return;
     let alive = true;
-    fetchUpcomingDeadlines(5).then(({ items }) => {
-      if (alive) setItems(items);
+    loadHomeData().then((data) => {
+      if (alive && data) setItems(pickUpcomingDeadlines(data.deadlines, today, 5).items);
     });
     return () => {
       alive = false;
     };
-  }, []);
+  }, [today]);
 
   const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
 

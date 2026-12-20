@@ -15,6 +15,7 @@ import {
   type DeadlineKind,
 } from '../lib/deadlineRules';
 import AdminLogin from './admin/AdminLogin';
+import { LIVE_SITE_NOTE } from './admin/liveSiteNote';
 
 type Row = Deadline & { id: number };
 type View = 'upcoming' | 'fy' | 'past';
@@ -114,7 +115,7 @@ const AdminDeadlines = () => {
       setError(err.message);
       return;
     }
-    setNotice(`Added ${toAdd.length} dates for ${fyLabel(year)}${toAdd.length < std.length ? ` (${std.length - toAdd.length} were already there)` : ''}.`);
+    setNotice(`Added ${toAdd.length} dates for ${fyLabel(year)}${toAdd.length < std.length ? ` (${std.length - toAdd.length} were already there)` : ''}. ${LIVE_SITE_NOTE}`);
     setFy(year);
     setView('fy');
     load();
@@ -158,7 +159,7 @@ const AdminDeadlines = () => {
       setError(err.message);
       return;
     }
-    setNotice(editing ? `Updated "${payload.title}".` : `Added "${payload.title}".`);
+    setNotice(editing ? `Updated "${payload.title}". ${LIVE_SITE_NOTE}` : `Added "${payload.title}". ${LIVE_SITE_NOTE}`);
     setForm(null);
     setEditing(null);
     load();

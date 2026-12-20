@@ -3,8 +3,8 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [ "main" ]
-  # Daily rebuild so newly published articles get their own pre-built page and a sitemap
-  # entry (07:00 IST). Run it manually from the Actions tab right after publishing, too.
+  # Supabase triggers this workflow when an article or deadline changes (supabase/site-rebuild-trigger.sql).
+  # Daily rebuild as a safety net (07:00 IST); it can also be run manually from the Actions tab.
   schedule:
     - cron: "30 1 * * *"
   workflow_dispatch:

@@ -1,44 +1,36 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowUpRight, Calendar, Clock } from 'lucide-react';
-import { fetchBlogs } from '../lib/blogs';
-import { blogPath, type BlogPost } from '../lib/blogPosts';
-import { readPrerenderData, useSeo } from '../lib/seo';
+import { embedded, loadArticle } from '../lib/blogs';
+import { blogPath } from '../lib/blogPosts';
+import type { ArticleData } from '../lib/siteData';
+import { useSeo } from '../lib/seo';
 import { articleMeta, notFoundMeta } from '../lib/seoMeta';
 import { trackEvent } from '../lib/analytics';
 import { categoryColors } from '../data/blogs';
 
-export interface ArticlePrerenderData {
-  post: BlogPost;
-  related: BlogPost[];
-}
-
-function initialArticle(slug: string | undefined): ArticlePrerenderData | null {
-  const data = readPrerenderData<Partial<ArticlePrerenderData>>();
-  return data?.post && data.post.slug === slug ? { post: data.post, related: data.related ?? [] } : null;
-}
-
 const BlogArticle = () => {
-  const { slug } = useParams();
-  const [prerendered] = useState(() => initialArticle(slug));
-  const [posts, setPosts] = useState<BlogPost[] | null>(null);
+  const { slug = '' } = useParams();
+  // Pre-rendered pages carry their article; client-side navigation loads /data/blogs/post/<slug>.json.
+  const [state, setState] = useState<{ slug: string; data: ArticleData | null } | null>(() => {
+    const data = embedded<ArticleData>('article', (d) => d.post.slug === slug);
+    return data ? { slug, data } : null;
+  });
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (state?.slug === slug) return;
     let active = true;
-    fetchBlogs().then((all) => active && setPosts(all));
+    loadArticle(slug).then((data) => active && setState({ slug, data }));
     return () => {
       active = false;
     };
-  }, []);
+  }, [slug, state?.slug]);
 
-  // Fresh data wins; the build-time copy shows the article instantly meanwhile.
-  const post = posts?.find((p) => p.slug === slug) ?? (prerendered && prerendered.post.slug === slug ? prerendered.post : undefined);
-  const related = useMemo(() => {
-    if (posts) return posts.filter((p) => p.slug !== slug).slice(0, 3);
-    return prerendered?.related ?? [];
-  }, [posts, prerendered, slug]);
-  const notFound = !post && posts !== null;
+  const current = state?.slug === slug ? state : null;
+  const post = current?.data?.post;
+  const related = current?.data?.related ?? [];
+  const notFound = current !== null && !post;
 
   useSeo(post ? articleMeta(post) : notFound ? notFoundMeta(blogPath(slug)) : null);
 

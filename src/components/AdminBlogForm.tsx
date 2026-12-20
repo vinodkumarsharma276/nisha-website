@@ -5,6 +5,7 @@ import { categoryColors } from '../data/blogs';
 import { useAdminAuth } from '../lib/useAdminAuth';
 import AdminLogin from './admin/AdminLogin';
 import BlogEditor, { type BlogFormData } from './admin/BlogEditor';
+import { LIVE_SITE_NOTE } from './admin/liveSiteNote';
 
 const emptyForm = (): BlogFormData => ({
   title: '',
@@ -65,7 +66,7 @@ const AdminBlogForm = () => {
     if (!supabase || id == null) return;
     if (!window.confirm('Delete this article? This cannot be undone.')) return;
     const { error } = await supabase.from('blogs').delete().eq('id', id);
-    setStatus(error ? `Error deleting: ${error.message}` : 'Article deleted.');
+    setStatus(error ? `Error deleting: ${error.message}` : `Article deleted. ${LIVE_SITE_NOTE}`);
     loadExisting();
   };
 
@@ -92,7 +93,7 @@ const AdminBlogForm = () => {
       : await supabase.from('blogs').insert([blogData]);
     if (error) return `Could not save: ${error.message}`;
 
-    setStatus(id != null ? `Updated “${data.title}”.` : `Published “${data.title}”.`);
+    setStatus(id != null ? `Updated “${data.title}”. ${LIVE_SITE_NOTE}` : `Published “${data.title}”. ${LIVE_SITE_NOTE}`);
     setEditing(null);
     loadExisting();
     return null;

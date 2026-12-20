@@ -100,7 +100,32 @@ The admin add/edit form (`/meadminblogs`) is now a full-screen writing mode (`sr
 
 **Structured data.** The home page has `AccountingService`/`ProfessionalService` (Mayur Vihar Phase-3, Delhi, hours, services and starting prices), `Person`, `WebSite` and `FAQPage`. `/blog/` has `Blog` and `BreadcrumbList`. Each article has `BlogPosting` and `BreadcrumbList`.
 
-**New articles.** An article published from the admin opens straight away: GitHub Pages serves `public/404.html`, which hands the path to the app. Its pre-built page and sitemap entry arrive with the next build. `.github/workflows/deploy.yml` rebuilds **daily at 07:00 IST** and has a **Run workflow** button (Actions → Deploy to GitHub Pages) for publishing straight away.
+**New articles.** Publishing, editing or deleting an article or deadline in the admin triggers a rebuild (see "Static delivery" below); the site also rebuilds **daily at 07:00 IST**, and Actions → Deploy to GitHub Pages has a **Run workflow** button. Until the rebuild finishes, a new article still opens: GitHub Pages serves `public/404.html`, which hands the path to the app, and the app looks the article up among the 5 newest rows in Supabase.
+
+### Static delivery (Dec 2026 update)
+
+Readers are served entirely by GitHub Pages; Supabase handles the admin, contact form submissions, and articles newer than the last build.
+
+```mermaid
+flowchart TD
+    A[Visitor] --> B[GitHub Pages]
+    B --> C[Homepage + /data/home.json]
+    B --> D[Blog list pages + /data/blogs/page-n.json]
+    B --> E[Article pages + /data/blogs/post/slug.json]
+    B --> F[Contact form]
+    F --> G[(Supabase)]
+    H[Admin dashboard] --> G
+    G -->|trigger on blogs / compliance_deadlines| I[GitHub Actions build]
+    I --> B
+```
+
+- **Data files** (`src/lib/siteData.ts`, written by `scripts/prerender.ts`; served by the dev server too):
+  - `/data/home.json`: 3 latest article summaries and the curated deadlines from the build date on. The page picks the next 5 by today's date and tops up with standard dates (`pickUpcomingDeadlines`).
+  - `/data/blogs/page-<n>.json` and `/data/blogs/topic/<topic>/page-<n>.json`: 9 summaries per page, without article text, plus the topic list.
+  - `/data/blogs/post/<slug>.json`: one full article and 3 related summaries.
+- **Embedded copies.** Pre-rendered pages embed their data (`#prerender-data`, tagged by `kind`), so the first view of a page makes no data request at all. The browser loader is `src/lib/blogs.ts`.
+- **Paginated, crawlable list URLs**: `/blog/`, `/blog/page/<n>/`, `/blog/topic/<topic>/` and `/blog/topic/<topic>/page/<n>/`. Topic pages are in the sitemap.
+- **Rebuild trigger** (`supabase/site-rebuild-trigger.sql`): a statement-level trigger on `blogs` and `compliance_deadlines` calls GitHub's workflow-dispatch API through `pg_net`. It uses a fine-grained token (this repo only, Actions: read and write) stored in Supabase Vault as `github_site_rebuild_token`; without the secret it does nothing. GitHub Pages caches files for 10 minutes, so changes show within about 5–10 minutes.
 
 **Static files.** `public/robots.txt` (allows everything, points to the sitemap; admin URLs are deliberately not listed), `favicon.svg` / `favicon.ico`, `apple-touch-icon.png`, `icon-192.png` / `icon-512.png`, `site.webmanifest` and `og-image.png` (1200×630 share card).
 
@@ -124,7 +149,7 @@ The admin add/edit form (`/meadminblogs`) is now a full-screen writing mode (`sr
 ## Current Routes
 
 - `/` – Main portfolio (Home, Services, Process, Projects, Testimonials, Experience, Contact + teaser)
-- `/blog/` – Blog listing (cards link to article pages). Pulls from backend.
+- `/blog/` – Blog listing, 9 per page (`/blog/page/<n>/`), by topic (`/blog/topic/<topic>/`). Pre-rendered; reads static data files.
 - `/blog/<slug>/` – Article page (pre-rendered at build time).
 - `/meadminblogs`, `/meadminmessages`, `/meadmindeadlines` – Admin (noindex, never tracked).
 
